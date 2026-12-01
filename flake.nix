@@ -21,7 +21,17 @@
             ];
           });
         };
-        flakeboxLib = flakebox.lib.mkLib flakeboxPkgs { };
+        flakeboxLib = flakebox.lib.mkLib flakeboxPkgs {
+          config = {
+            just.importPaths = [ "justfile.fmo.just" ];
+            just.rules.format.enable = false;
+            rust.rustfmt.enable = false;
+            treefmt.enable = false;
+            git.pre-commit.hooks.cargo_fmt = ''
+              flakebox-in-each-cargo-workspace cargo fmt --all --check
+            '';
+          };
+        };
         lib = pkgs.lib;
 
         toolchains = flakeboxLib.mkFenixToolchain {
