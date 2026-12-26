@@ -32,7 +32,7 @@ pub const DEFAULT_RELAYS: &[&str] = &[
 pub const RELAYS_ENV: &str = "FO_MANIFOLD_RELAYS";
 pub const TRUSTED_ISSUERS_ENV: &str = "FO_MANIFOLD_TRUSTED_ISSUERS";
 
-pub const MANIFOLD_ISSUERS_REVISION: &str = "141d6b95ccf8ebaeec6788bdf0ae2a6f9d8543d0";
+pub const MANIFOLD_ISSUERS_REVISION: &str = "1b0de3672b3f2069fb89c90cfa8125fb00af6038";
 
 pub const MANIFOLD_PRODUCTION_ISSUERS: &[&str] = &[
     "ac9647df59ada5c432ce7ff9a6afbac4507d29cdf6ed9e9dd26010e641ff9aeb",
@@ -43,6 +43,7 @@ pub const MANIFOLD_PRODUCTION_ISSUERS: &[&str] = &[
     "ef245cb47056133e595cd54d66de8bddbe71ba8583ac2c2eede78f951981e7f6",
     "c3cfb8370910591401f31937da09ffedc0ed4ff64e46772ba7c3e267784a4c1a",
     "5546e9caca6b8a474da9da8799f9f8f988888018b42429ebe00dd4b9cd2f6a31",
+    "4a7c5dd096de8bc6e626a88d08ce986a3fb0bb3547de3c9eb33477464715199f",
 ];
 
 const SYNC_INTERVAL: Duration = Duration::from_secs(5 * 60);
