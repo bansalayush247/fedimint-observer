@@ -61,10 +61,10 @@ Every federation in the list is drawn to the same scale, so taller bars mean a b
 
 The name the federation gives itself, with a badge when its state needs a second look.
 
-- **Warning icon**: Some guardians are offline or out of sync.
+- **Warning icon**: Some guardians, or too many for consensus, are not answering the observer.
 - **Migrating**: The federation announced a successor and a date after which it shuts down.
 - **Shuts down**: The federation announced an expiry date.
-- **Presumed shut down**: No guardian has answered the observer for a while. After 30 days the federation is listed as shut down.
+- **Presumed shut down**: The federation is offline and no guardian has answered for at least 30 days, and the observer polled it in at least 90% of the full hours of the last 30 days, however long the silence. Silence alone is not enough: the observer may have been down. It is then listed as shut down.
 
 ### Observed session dates
 
@@ -93,8 +93,8 @@ A federation is run by a group of guardians and keeps working while a set number
 
 It is the observer's view from its own polls, not proof that the federation is up or down.
 
-- **Online**: More guardians answer the observer than consensus needs.
-- **Degraded**: Exactly as many guardians answer the observer as consensus needs.
+- **Online**: More guardians answer the observer than consensus needs, or a federation's only guardian does.
+- **Degraded**: Exactly as many guardians answer the observer as consensus needs, in a federation with more than one.
 - **Offline**: Fewer guardians answer the observer than consensus needs.
 - **Network**: The Bitcoin network the federation runs on.
 - **Federation ID**: A unique identifier derived from the federation's configuration. Names can repeat; the ID cannot.
@@ -105,9 +105,11 @@ Link: [How federations work](https://fedimint.org/guardians/how-federations-work
 
 `infrastructure`
 
-How the federation's guardians are doing right now. The observer asks every guardian for its status once a minute and shows what came back.
+How the federation's guardians are doing right now. The figures come from the observer's own status polls.
 
-"Live" means the latest result is less than three minutes old; "Stale" means it is older and may not show current problems.
+The observer normally asks every guardian for its status once a minute. When no guardian of a federation has answered for a day it asks every 10 minutes, and after a week every 30.
+
+"Live" means this page loaded the figures less than three minutes ago; "Stale" means they are older and may not show current problems. A guardian's last answer can be older than either.
 
 ### Reachable
 
@@ -137,7 +139,9 @@ One identity can run several guardians, and one operator several identities.
 
 `lastAnswer`
 
-The latest status request any guardian answered. The observer polls every guardian once a minute.
+The latest status request any guardian answered.
+
+The observer normally asks every guardian for its status once a minute. When no guardian of a federation has answered for a day it asks every 10 minutes, and after a week every 30.
 
 ### Attention
 
@@ -151,13 +155,15 @@ Select a message about one guardian to open its details.
 
 `availability` · step of the federation tour
 
-Share of the observer's status polls each guardian answered. Each block is one period of the selected range, oldest on the left; the percentage on the right covers the whole range.
+Share of the observed time in which each guardian answered the observer. Each block is one period of the selected range, oldest on the left; the percentage on the right covers the whole range.
+
+This is an estimate: each status poll counts for the time until the next one was due.
 
 Offline means the guardian did not answer the observer; it is not by itself a federation failure.
 
-- **≥ 98%**: Answered nearly every poll.
-- **90–98%**: Missed some polls.
-- **Below 90%**: Missed many polls.
+- **≥ 98%**: Answered for nearly all of the observed time.
+- **90–98%**: Did not answer for some of it.
+- **Below 90%**: Did not answer for more than a tenth of it.
 - **Offline**: Answered no poll in that period.
 - **Not polled**: The observer has no polls for that period.
 
@@ -183,7 +189,7 @@ Bitcoin confirmations an on-chain deposit needs before the federation credits it
 
 Scan the code or copy the invite into a Fedimint wallet to join this federation.
 
-The invite is hidden while no guardian can be reached or the federation has announced a shutdown, because joining would fail.
+The invite is hidden while the observer sees no guardian online, and once the federation has announced a shutdown, even a future one. When the guardian check itself failed, the invite can still be shown, with a warning.
 
 Link: [Fedimint wallets](https://fedimint.org/wallets)
 
@@ -191,17 +197,17 @@ Link: [Fedimint wallets](https://fedimint.org/wallets)
 
 `reachability` · step of the federation tour
 
-Guardians answering the observer's polls, averaged per period, against the consensus threshold.
+Guardians answering the observer's polls, averaged over each period: a guardian that answered for half of the observed time counts as half.
 
-While the line stays above the threshold, enough guardians were answering for the federation to process transactions.
+The consensus threshold is drawn for reference. An average does not show how many guardians answered at the same moment, so a line above it is no proof that the federation could process transactions.
 
 ### Offline periods
 
 `offlinePeriods` · step of the federation tour
 
-Stretches in which a guardian answered none of the observer's polls: at least 2 hours in the 24-hour range, 8 hours in the 7-day range and a day in the 30-day range.
+Runs of back-to-back time slots in which the observer polled a guardian and got no answer at all: two or more hourly slots in the 24-hour and 7-day ranges, one or more daily slots in the 30-day range.
 
-An ongoing period has no end yet.
+The latest slot can still be in progress, so a run can cover less time than its slots suggest. A slot without polls ends a run, and an ongoing run has no end yet.
 
 ### Latency over time
 
@@ -215,7 +221,7 @@ It includes the network path between the observer and the guardian, so a slow fi
 
 `activityTotal` · step of the federation tour
 
-Volume is the value moved by every transaction the observer has recorded for this federation; switch the metric to see how many transactions there were.
+Volume is the value moved by the transactions the observer has recorded for this federation, without the days the outlier filter leaves out. Switch the metric to see how many transactions there were.
 
 Some payments, like Lightning payments, cause more than one Fedimint transaction, so this counts federation activity, not payments.
 
@@ -237,10 +243,16 @@ A UTXO is an unspent Bitcoin output: the coins the federation's wallet holds on-
 
 Results may change while the observer's history is catching up.
 
-- **Guardians**: One dot per compared guardian: green when it lists the output as spendable, amber when it lists it in another state, hollow when it does not list it.
+- **Guardians**: One dot per compared guardian: green when it lists the output as spendable or as unconfirmed change, amber when it lists it in another state, hollow when it does not list it.
 - **Verified**: Enough guardians list the output as spendable, and it matches the observer's history.
 - **Pending**: Not settled yet: part of a withdrawal or its change that is still being signed or confirmed, or the observer and the guardians have not caught up with each other. The row says which.
 - **Mismatch**: The guardians, the observer's history or the Bitcoin chain disagree about the output; the row says how.
+
+### Outpoint
+
+`outpoint`
+
+Names one Bitcoin output: the ID of the transaction that created it, then the output's number in that transaction, starting at 0.
 
 ### Federation wallet
 
@@ -290,7 +302,9 @@ Guardian ID and name from the federation config. The Manifold Guardian appears w
 
 `status`
 
-Whether the guardian answers the observer's status requests, which it sends once a minute.
+Whether the guardian answers the observer's status requests.
+
+The observer normally asks every guardian for its status once a minute. When no guardian of a federation has answered for a day it asks every 10 minutes, and after a week every 30.
 
 - **Online**: Answered the observer within the last 5 minutes.
 - **Offline**: Polled recently, but has not answered for more than 5 minutes.
@@ -300,13 +314,17 @@ Whether the guardian answers the observer's status requests, which it sends once
 
 `uptime7d`
 
-Share of the observer's polls answered over the last 7 days. The dot is green from 98%, amber from 90% and red below.
+Share of the observed time in the last 7 days in which the guardian answered the observer. The dot is green from 98%, amber from 90% and red below.
+
+This is an estimate: each status poll counts for the time until the next one was due.
 
 ### 30d
 
 `uptime30d`
 
-Share of the observer's polls answered over the last 30 days. The dot is green from 98%, amber from 90% and red below.
+Share of the observed time in the last 30 days in which the guardian answered the observer. The dot is green from 98%, amber from 90% and red below.
+
+This is an estimate: each status poll counts for the time until the next one was due.
 
 ### Latency
 
@@ -344,22 +362,24 @@ Guardians agree on transactions in numbered sessions, so a guardian that trails 
 
 `issues`
 
-Open warnings about this guardian: not answering, trailing in sessions or Bitcoin block height, an announced shutdown, or peers reporting it disconnected. Select the guardian to read them.
+Open warnings about this guardian: not answering, trailing in sessions or Bitcoin block height, or an announced shutdown. Select the guardian to read them.
 
 ### Reading a guardian
 
 `table` · step of the federation tour
 
-Guardians run the federation together. It keeps working while enough of them agree, so one guardian offline is not a federation failure.
+Guardians run the federation together, and it keeps working while enough of them agree. Each guardian lost leaves less margin, and one too many stops the federation.
 
-- **Status**: Whether the guardian answers the observer's status requests, which it sends once a minute.
-- **7d and 30d**: Share of the observer's polls the guardian answered over the last 7 and 30 days.
+Offline means the guardian is not answering the observer. That alone does not show that the guardian, or the federation, is down.
+
+- **Status**: Whether the guardian answers the observer's status requests.
+- **7d and 30d**: Estimated share of the observed time in the last 7 and 30 days in which the guardian answered the observer.
 - **Latency**: Response time of the latest status request, measured by the observer.
 - **Version**: The Fedimint version the guardian reports running.
 - **Last seen**: When the guardian last answered the observer. A time marked ≈ comes from hourly history and is accurate to the hour.
 - **Session**: Latest consensus session the guardian reports; the badge shows how far it trails the furthest guardian.
 - **Manifold**: "Binding verified" means a signed assignment names the Manifold Guardian identity that runs this guardian, and the observer verified it. "Not bound" means there is no verified assignment.
-- **Issues**: Open warnings about this guardian: not answering, trailing in sessions or Bitcoin block height, an announced shutdown, or peers reporting it disconnected. Select the guardian to read them.
+- **Issues**: Open warnings about this guardian: not answering, trailing in sessions or Bitcoin block height, or an announced shutdown. Select the guardian to read them.
 
 Link: [How federations work](https://fedimint.org/guardians/how-federations-work)
 
@@ -410,13 +430,15 @@ Who this guardian is, from the federation config and its Manifold Guardian assig
 
 `blockHeight`
 
-The latest Bitcoin block the guardian's node reports. "Behind" means it is more than 6 blocks behind the observer's own view of the chain.
+The latest Bitcoin block the guardian's node reports. With wallet v2 it is estimated from the block count the guardians agree on. "Behind" means it is more than 6 blocks behind the observer's own view of the chain.
 
 ### Health timeline
 
 `timeline`
 
-Share of the observer's polls this guardian answered in each 4-hour block of the last 7 days, oldest on the left, with its mean response time over 30 days.
+Share of the observed time in which this guardian answered the observer, in each 4-hour block of the last 7 days, oldest on the left, with its mean response time over 30 days.
+
+This is an estimate: each status poll counts for the time until the next one was due.
 
 ## Lightning gateways (v1)
 
@@ -441,15 +463,19 @@ Link: [How federations work](https://fedimint.org/guardians/how-federations-work
 
 `uptime` · step of the gateways tour
 
-Uptime is the share of the observed time in which the gateways were seen in the registry, averaged over the gateways.
+Uptime is the share of the observed time in which the gateways were seen in the registry, averaged over the gateways with at least one poll in the selected window.
 
-Observed is the share of the selected window the observer has polls for. The rest is unknown and is left out of uptime.
+Observed is the share of the window the observer has polls for, averaged over all gateways, including those without a poll. The rest is unknown and is left out of uptime.
+
+Retired gateways are in neither figure.
 
 ### Gateway availability trend
 
 `trend` · step of the gateways tour
 
-Each point combines every gateway poll recorded on that day: the share in which the polled gateways were seen. Days are in UTC.
+Each point combines the gateway polls recorded on that day: the share in which the polled gateways were seen. Days are in UTC.
+
+Polls made more than 7 days after a gateway was last seen are left out, so a retired gateway stops lowering the trend.
 
 ### Gateway
 
@@ -463,7 +489,9 @@ The name the gateway's Lightning node advertises, its gateway ID and its Lightni
 
 The gateway's status now and when it was last seen, then its uptime over the selected window with the share of the window the observer has polls for.
 
-The strip splits the window into 30 parts, oldest on the left. "On", "Off" and "Unknown" add up the time in each state.
+The strip splits the window into 30 parts, oldest on the left.
+
+Uptime and the observed share count recorded polls only. "On", "Off" and "Unknown" are estimated durations: while a gateway is offline, the time since it was last seen counts as "Off" even where no poll was recorded.
 
 - **Online**: Seen in every poll of that part.
 - **Degraded**: Seen in some polls.
@@ -501,7 +529,7 @@ One row per gateway registered with the federation. Select one for its keys, end
 
 Who the gateway is, as it registered itself with the federation.
 
-- **Gateway ID**: The public key the gateway uses with this federation.
+- **Gateway ID**: The public key that identifies the gateway.
 - **Lightning node**: The public key of the Lightning node behind it.
 - **API endpoint**: The address wallets reach the gateway at.
 - **Vetted**: Vetted gateways are marked by the federation itself in its registry. "Not vetted" is the default and says nothing bad about a gateway.
@@ -522,32 +550,40 @@ Gateways currently registered with this federation's Lightning v2 module. Gatewa
 
 ### Online now
 
-`onlineNow` · step of the gatewaysV2 tour
+`onlineNow` · step of the gateways v2 tour
 
 Gateways that answered the observer's latest check and said they support this federation.
 
 - **Online**: Answered a routing-info check and supports this federation.
 - **Degraded**: Answered, but did not confirm support for this federation.
 - **Offline**: Did not answer the latest check.
-- **Unknown**: Not checked in the last 15 minutes.
+- **Unknown**: Not checked in the last 15 minutes, or the observer could not run the check.
 
 ### Probe success
 
-`probeSuccess` · step of the gatewaysV2 tour
+`probeSuccess` · step of the gateways v2 tour
 
-Share of the observer's checks of these gateways that succeeded in the selected window. A check asks the gateway for its routing information.
+Share of the observer's checks of these gateways that succeeded in the selected window.
+
+A check asks the gateway for its routing information for this federation. It succeeds only when the gateway answers and confirms that it supports the federation.
+
+Time without a check is left out; it does not count as a failure.
 
 ### Median response
 
 `medianResponse`
 
-The middle value of the gateways' response times in their latest successful checks, measured from the observer.
+The middle value of the response times of the gateways that are Online now, each from its latest check and measured from the observer. Gateways in any other state are left out.
 
 ### Gateway availability trend
 
-`trend` · step of the gatewaysV2 tour
+`trend` · step of the gateways v2 tour
 
-Share of checks that succeeded in each period, across every gateway of this Lightning module. Gaps mean the observer made no check. Times are in UTC.
+Share of checks that succeeded in each period, across every gateway of this Lightning module. Times are in UTC.
+
+A check asks the gateway for its routing information for this federation. It succeeds only when the gateway answers and confirms that it supports the federation.
+
+A gap means the observer made no check in that period, which is not a failure.
 
 ### Registry
 
@@ -559,23 +595,25 @@ While only some guardians answer, earlier registrations are kept, so a gateway i
 
 ### Routing fees
 
-`fees` · step of the gatewaysV2 tour
+`fees` · step of the gateways v2 tour
 
 What the gateway charges per payment: a fixed amount in sats plus a share of the amount in parts per million (ppm). 5,000 ppm is 0.5%.
 
 ### Contract activity
 
-`contracts` · step of the gatewaysV2 tour
+`contracts` · step of the gateways v2 tour
 
 Lightning contracts the federation recorded for this gateway in the window. Incoming contracts receive a payment into the federation; outgoing ones pay out and end claimed (paid), refunded or cancelled.
 
-Counts show federation activity, not routing capacity. Activity is credited by the gateway's module key; when two gateways claim one key it is credited to neither.
+Counts show federation activity, not routing capacity. Activity is matched by the module key the gateway reports about itself, which the observer cannot verify. A key that another registered gateway also reports is credited to neither.
 
 ### Availability
 
-`availability` · step of the gatewaysV2 tour
+`availability` · step of the gateways v2 tour
 
-The gateway's status and response time in the latest check, then the share of checks that succeeded in the window. The strip shows the window oldest to newest: green when every check in a part succeeded, amber when some did, red when none did.
+The gateway's status and response time in the latest check, then the share of checks that succeeded in the window. The strip shows the window oldest to newest: green when every check in a part succeeded, amber when some did, red when none did and grey when no check was made.
+
+A check asks the gateway for its routing information for this federation. It succeeds only when the gateway answers and confirms that it supports the federation.
 
 ### Reading a gateway
 
@@ -583,7 +621,7 @@ The gateway's status and response time in the latest check, then the share of ch
 
 One row per gateway. Select one for its keys, fees and activity.
 
-- **Availability**: The gateway's status and response time in the latest check, then the share of checks that succeeded in the window. The strip shows the window oldest to newest: green when every check in a part succeeded, amber when some did, red when none did.
+- **Availability**: The gateway's status and response time in the latest check, then the share of checks that succeeded in the window. The strip shows the window oldest to newest: green when every check in a part succeeded, amber when some did, red when none did and grey when no check was made.
 - **Routing fees**: What the gateway charges per payment: a fixed amount in sats plus a share of the amount in parts per million (ppm). 5,000 ppm is 0.5%.
 - **Contract activity**: Lightning contracts the federation recorded for this gateway in the window. Incoming contracts receive a payment into the federation; outgoing ones pay out and end claimed (paid), refunded or cancelled.
 
@@ -595,6 +633,5 @@ Who the gateway is, from the federation's registry and the gateway's own answers
 
 - **API endpoint**: The address wallets reach the gateway at; it is also how the registry names it.
 - **Lightning node**: The public key of the Lightning node behind it.
-- **Federation module key**: The key its contracts in this federation are made with, used to credit activity to it.
+- **Federation module key**: The key the gateway says its contracts in this federation are made with. It is used to match activity to the gateway; the observer cannot verify it.
 - **Reported by guardians**: The guardians whose registry lists the gateway.
-
