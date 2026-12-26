@@ -29,6 +29,8 @@ const TARGET_BAND = 96;
 const CARD_GAP = 14;
 const CARD_MARGIN = 12;
 const SPOT_PAD = 6;
+const POINT_RADIUS = 4;
+const MEASURED_BAND = 48;
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(min, max), Math.max(min, value));
@@ -87,21 +89,39 @@ function fitsBeside(target: Box, cardWidth: number, viewportWidth: number): bool
   return target.left >= room || target.left + target.width + room <= viewportWidth;
 }
 
-/** Whether the step card goes left or right of the target instead of below: it has room there, or the screen is too short to stack the card and even the figure (`smallest`) */
-export function goesBeside(target: Box, smallest: Box, cardWidth: number, viewport: Size, room: number): boolean {
-  return fitsBeside(target, cardWidth, viewport.width)
-    || (viewport.height < BESIDE_BELOW_HEIGHT && smallest.height > room - MIN_SHEET_HEIGHT);
+/** The part of a figure that holds measurements, from its `data-tour-measured` (see `measuredSpan`); null when it has none */
+export function measuredPart(figure: Box, span: string | undefined): Box | null {
+  const [before, after, from, to] = (span ?? '').split(' ').map(Number);
+  if (![before, after, from, to].every(Number.isFinite)) return null;
+  const plot = Math.max(0, figure.width - before - after);
+  return { ...figure, left: figure.left + before + plot * from - POINT_RADIUS, width: plot * (to - from) + 2 * POINT_RADIUS };
 }
 
-/** What the step card takes from the spotlight: the bottom of the viewport when it goes below, or the side where it hides less when it goes beside a target that leaves it no room */
-export function cardInsets(target: Box, card: Size, viewportWidth: number, beside: boolean): Partial<SpotInsets> {
-  if (!beside) return { bottom: CARD_GAP + card.height + CARD_MARGIN };
-  if (fitsBeside(target, card.width, viewportWidth)) return {};
-  const room = CARD_GAP + card.width + CARD_MARGIN;
-  const right = target.left + target.width;
-  const shownLeft = Math.min(right, viewportWidth - room) - Math.max(target.left, 0);
-  const shownRight = Math.min(right, viewportWidth) - Math.max(target.left, room);
-  return Math.round(shownRight) > Math.round(shownLeft) ? { left: room } : { right: room };
+/** What a card left or right of the target takes from the spotlight: nothing when it has room there, else the side where it hides less, or the other one when only that shows enough of the `measured` part; null when neither does */
+export function besideInsets(target: Box, cardWidth: number, viewportWidth: number, measured: Box | null = null): Partial<SpotInsets> | null {
+  if (fitsBeside(target, cardWidth, viewportWidth)) return {};
+  const room = CARD_GAP + cardWidth + CARD_MARGIN;
+  const shown = (part: Box, from: number, to: number) => Math.round(Math.min(part.left + part.width, to) - Math.max(part.left, from));
+  const sides = [
+    { inset: { right: room }, from: 0, to: viewportWidth - room },
+    { inset: { left: room }, from: room, to: viewportWidth },
+  ].sort((a, b) => shown(target, b.from, b.to) - shown(target, a.from, a.to));
+  if (!measured) return sides[0].inset;
+  const enough = Math.floor(Math.min(MEASURED_BAND, measured.width));
+  return sides.find((side) => shown(measured, side.from, side.to) >= enough)?.inset ?? null;
+}
+
+/** Whether the step card goes left or right of the target instead of below: it has room there, or the screen is too short to stack the card and even the figure (`smallest`), and a side shows its measurements */
+export function goesBeside(target: Box, smallest: Box, cardWidth: number, viewport: Size, room: number, measured: Box | null = null): boolean {
+  return fitsBeside(target, cardWidth, viewport.width)
+    || (viewport.height < BESIDE_BELOW_HEIGHT && smallest.height > room - MIN_SHEET_HEIGHT
+      && besideInsets(smallest, cardWidth, viewport.width, measured) !== null);
+}
+
+/** What the step card takes from the spotlight: the bottom of the viewport when it goes below, or a side when it goes beside a target that leaves it no room */
+export function cardInsets(target: Box, card: Size, viewportWidth: number, beside: boolean, measured: Box | null = null): Partial<SpotInsets> {
+  const below = { bottom: CARD_GAP + card.height + CARD_MARGIN };
+  return beside ? besideInsets(target, card.width, viewportWidth, measured) ?? below : below;
 }
 
 /** How far to scroll so the target sits in the part of the viewport the header and the step card leave free; 0 when it already does. `focus` picks the part of a taller target to show, from its top (0) to its bottom (1) */

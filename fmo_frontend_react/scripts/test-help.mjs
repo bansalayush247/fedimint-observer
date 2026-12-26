@@ -6,11 +6,11 @@ import { GATEWAY_HELP, GATEWAY_V2_HELP } from '../src/features/help/lib/gatewayT
 import { GUARDIAN_HELP } from '../src/features/help/lib/guardianTopics.ts';
 import { HOME_HELP } from '../src/features/help/lib/homeTopics.ts';
 import { DOCS, termOf } from '../src/features/help/lib/topic.ts';
-import { cardInsets, cardMaxHeight, fitsRoom, goesBeside, placeTourCard, scrollDelta, sheetMaxHeight, spotlightBox, usesSheet } from '../src/features/help/lib/tourGeometry.ts';
+import { cardInsets, cardMaxHeight, fitsRoom, goesBeside, measuredPart, placeTourCard, scrollDelta, sheetMaxHeight, spotlightBox, usesSheet } from '../src/features/help/lib/tourGeometry.ts';
 import { tourForPath } from '../src/features/help/lib/tourRoutes.ts';
 import { keepStep, stepBeside, TOURS } from '../src/features/help/lib/tours.ts';
 import { linePoints } from '../src/features/reliability/lib/chartTheme.ts';
-import { figureFocus } from '../src/utils/figureFocus.ts';
+import { figureFocus, measuredSpan } from '../src/utils/figureFocus.ts';
 import { placePopover } from '../src/utils/popoverPosition.ts';
 
 const TOPICS = [HOME_HELP, FEDERATION_HELP, GUARDIAN_HELP, GATEWAY_HELP, GATEWAY_V2_HELP].flatMap(Object.values);
@@ -214,6 +214,44 @@ test('cardInsets keeps the card off the side of the target that shows more', () 
   assert.deepEqual(cardInsets(box(20, 0, 300, 90), card, 740, true), {});
   assert.deepEqual(cardInsets(box(20, 0, 700, 90), card, 740, true), { right: 356 });
   assert.deepEqual(cardInsets(box(330, 0, 300, 90), card, 660, true), { left: 356 });
+});
+
+test('the card leaves measured data in the spotlight at 740x360, wherever in the window the polls are', () => {
+  const viewport = { width: 740, height: 360 };
+  const plot = { left: 36, right: 64 };
+  const placed = (values, width = viewport.width) => {
+    const chart = box(36, 100, width - 72, 220);
+    const measured = measuredPart(chart, measuredSpan(values, plot));
+    const screen = { width, height: viewport.height };
+    const beside = goesBeside(chart, chart, 330, screen, 256, measured);
+    return { beside, insets: cardInsets(chart, { width: beside ? 330 : 600, height: 176 }, width, beside, measured) };
+  };
+  const polls = (from, to) => Array.from({ length: 168 }, (_, index) => (index >= from && index <= to ? 7 : null));
+  assert.deepEqual(placed(polls(0, 167)), { beside: true, insets: { right: 356 } });
+  assert.deepEqual(placed(polls(0, 3)), { beside: true, insets: { right: 356 } });
+  assert.deepEqual(placed(polls(160, 167)), { beside: true, insets: { left: 356 } });
+  assert.deepEqual(placed(polls(167, 167)), { beside: true, insets: { left: 356 } });
+  assert.deepEqual(placed(polls(80, 86), 640), { beside: false, insets: { bottom: 202 } });
+  for (const width of [640, 667, 740, 844, 932, 1024]) {
+    for (let from = 0; from < 168; from += 1) {
+      for (const to of [from, from + 1, from + 6, from + 40, 167].filter((last) => last >= from && last < 168)) {
+        const { insets } = placed(polls(from, to), width);
+        const x = (index) => 36 + 36 + ((width - 172) * index) / 167;
+        const seen = [from, to].some((index) => x(index) >= (insets.left ?? 0) && x(index) <= width - (insets.right ?? 0));
+        assert.ok(seen, JSON.stringify({ width, from, to, insets }));
+      }
+    }
+  }
+  assert.equal(measuredPart(box(36, 100, 668, 220), undefined), null);
+});
+
+test('measuredSpan names the first and the last measurement, as points or as cells', () => {
+  const plot = { left: 10, right: 20 };
+  assert.equal(measuredSpan([null, 5, null, 0, null], plot), '10 20 0.25 0.75');
+  assert.equal(measuredSpan([null, 5, null, 0, null], plot, true), '10 20 0.2 0.8');
+  assert.equal(measuredSpan([3], plot), '10 20 0 0');
+  assert.equal(measuredSpan([null, null], plot), undefined);
+  assert.deepEqual(measuredPart(box(100, 50, 430, 80), '10 20 0.25 0.75'), box(206, 50, 208, 80));
 });
 
 test('cardMaxHeight gives the card what the target leaves free, or half of the room', () => {

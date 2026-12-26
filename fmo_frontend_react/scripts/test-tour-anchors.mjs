@@ -116,6 +116,18 @@ test('the reliability steps need polls, and the latency step a timed answer from
   assert.deepEqual(shown(guardians, [1, 0]), names);
 });
 
+test('the reliability charts say where in the window their polls are', async () => {
+  const { ReliabilityPanels } = await load('features/reliability/components/ReliabilityPanels.tsx');
+  const start = '2026-12-23T00:00:00Z';
+  const last = { start: '2026-12-23T23:00:00Z', samples: 60, online_samples: 60, polled_s: 3600, online_s: 3600, avg_latency_ms: 120 };
+  const data = { window: '24h', start, generated_at: start, bucket_seconds: 3600, bucket_count: 24, guardians: [{ guardian_id: 0, buckets: [last] }] };
+  const html = render(h(ReliabilityPanels, {
+    history: { data, failed: false, switching: false, reload() {} }, window: '24h',
+    rows: [{ id: 0, configName: null }], resilience: { total: 1, threshold: 1 },
+  }));
+  assert.deepEqual([...html.matchAll(/data-tour-measured="([^"]*)"/g)].map((match) => match[1]), ['36 64 1 1', '52 16 1 1']);
+});
+
 test('the wallet steps need a shown balance and listed operations', async () => {
   const { WalletV2Assets } = await load('features/wallet-v2/components/WalletV2Assets.tsx');
   const names = ['wallet-balance', 'wallet-history', 'wallet-operations'];

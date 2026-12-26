@@ -13,7 +13,7 @@ import {
 import { formatMs } from '../../guardians/lib/format';
 import { axisStyle, chartTheme, lineDots, linePoints, tooltipStyle } from '../lib/chartTheme';
 import { Chart } from '../../../components/ui/Chart';
-import { figureFocus } from '../../../utils/figureFocus';
+import { figureFocus, measuredSpan } from '../../../utils/figureFocus';
 
 const timeLabel = (history: GuardianHealthHistory, time: number) =>
   history.window === '30d' ? formatUtcDate(time, { month: 'short', day: 'numeric' }) : formatUtcDayHour(time);
@@ -24,6 +24,7 @@ export function ReachabilityChart({ history, rows, res }: { history: GuardianHea
   const theme = chartTheme(isDark);
   const series = useMemo(() => reachabilitySeries(history, rows.map((row) => row.id)), [history, rows]);
   const polled = series.filter((point) => point.answering !== null);
+  const answering = series.map((point) => point.answering);
   const belowThreshold = polled.filter((point) => (point.answering ?? 0) < res.threshold - 0.001).length;
 
   const option: EChartsOption = {
@@ -74,7 +75,10 @@ export function ReachabilityChart({ history, rows, res }: { history: GuardianHea
   }
   return (
     <>
-      <div data-tour-figure={figureFocus(series.map((point) => point.answering), res.total, { top: 16, height: 176, of: 220 })}>
+      <div
+        data-tour-figure={figureFocus(answering, res.total, { top: 16, height: 176, of: 220 })}
+        data-tour-measured={measuredSpan(answering, { left: 36, right: 64 })}
+      >
         <Chart
           option={option}
           height={220}
@@ -131,7 +135,10 @@ export function LatencyTrendChart({ history, row }: { history: GuardianHealthHis
   };
   const values = timed.map((slot) => slot.latencyMs!);
   return (
-    <div data-tour-figure={figureFocus(values, Math.max(...values), { top: 12, height: 160, of: 200 })}>
+    <div
+      data-tour-figure={figureFocus(values, Math.max(...values), { top: 12, height: 160, of: 200 })}
+      data-tour-measured={measuredSpan(slots.map((slot) => slot.latencyMs), { left: 52, right: 16 })}
+    >
       <Chart
         option={option}
         height={200}

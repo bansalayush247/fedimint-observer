@@ -87,9 +87,15 @@ fedimint.org link) per figure, grouped in `homeTopics.ts`,
   too short to show the whole card and the step card together. When even the
   figure does not fit, it shows the top, or the part a number from 0 (top) to 1
   (bottom) names: give a chart `figureFocus()`, so that part holds measured data
-  and not just gridlines.
-- The step card goes beside an element that leaves it room and below any other,
-  and never covers the spotlight: what does not fit is left out of the spotlight.
+  and not just gridlines. A chart over a time window also takes
+  `data-tour-measured={measuredSpan()}`, which says where in the window its first
+  and last measurements are.
+- From 640 px wide, the step card goes beside an element that leaves it room and
+  below any other. On a screen under 480 px high, a figure too tall to stack with
+  the card gets it at one side instead: the side where it hides less, or the other
+  one when only that keeps measured data in view. When neither does, the card goes
+  below after all. Narrower screens get a sheet at the bottom. The card never
+  covers the spotlight: what does not fit is left out of the spotlight.
   `lib/tourGeometry.ts` holds these rules, without the DOM.
 - `scripts/test-tour-anchors.mjs` checks the rendered markup, not what a browser
   shows. After changing the tour, a popover or a step's element, walk through
