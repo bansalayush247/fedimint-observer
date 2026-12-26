@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom';
 import { Button } from '../../../components/ui/Button';
 import { Icon } from '../../../components/ui/Icon';
 import type { Box } from '../../../utils/popoverPosition';
-import { fitsRoom, placeTourCard, scrollDelta, sheetMaxHeight, spotlightBox, usesSheet, type TourCardPlacement, type TourInsets } from '../lib/tourGeometry';
+import { cardInsets, cardMaxHeight, fitsRoom, goesBeside, placeTourCard, scrollDelta, sheetMaxHeight, spotlightBox, usesSheet, type TourCardPlacement } from '../lib/tourGeometry';
 import type { TourId } from '../lib/tourRoutes';
 import { keepStep, stepBeside, TOURS, type TourStep } from '../lib/tours';
 import { TopicBody } from './TopicBody';
 
 const EDGE = 16;
+const NARROW_CARD_REM = 22;
+const WIDE_CARD_REM = 40;
 const SCROLL_STEP_PX = 48;
 const TARGET_ATTRIBUTES = ['data-tour', 'data-tour-figure', 'class', 'hidden', 'inert', 'aria-hidden'];
 const FOCUSABLE = 'a[href], button:not([disabled])';
@@ -22,7 +24,7 @@ const ARROW: Record<'bottom' | 'top' | 'right' | 'left', string> = {
 interface Geometry {
   spot: Box;
   card: TourCardPlacement | null;
-  sheetHeight: number;
+  maxHeight: number;
 }
 
 /** The element a step points at, if it is on the page and shown */
@@ -33,9 +35,8 @@ function findTarget(name: string): HTMLElement | null {
   return null;
 }
 
-/** What the spotlight frames: the target, or just the figure in it when the target is too tall to show whole */
-function framedElement(target: HTMLElement, viewportHeight: number, insets: TourInsets): HTMLElement {
-  if (fitsRoom(target.getBoundingClientRect(), viewportHeight, insets)) return target;
+/** The chart, table or list inside a step's element, or the element itself when none is marked */
+function findFigure(target: HTMLElement): HTMLElement {
   const figure = target.querySelector<HTMLElement>('[data-tour-figure]');
   return figure && figure.getClientRects().length > 0 ? figure : target;
 }
@@ -85,12 +86,22 @@ export function TourOverlay({ tour, onClose }: TourOverlayProps) {
     const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight };
     const sheet = usesSheet(viewport);
     const headerBottom = Math.max(0, document.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
+    const top = headerBottom + EDGE;
+    const room = viewport.height - top - 2 * EDGE;
     const sheetHeight = sheetMaxHeight(viewport.height, headerBottom, EDGE);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const targetBox = target.getBoundingClientRect();
+    const figure = findFigure(target);
+    const beside = !sheet && goesBeside(targetBox, figure.getBoundingClientRect(), NARROW_CARD_REM * rem, viewport, room);
+    card.current.style.width = `${beside ? NARROW_CARD_REM : WIDE_CARD_REM}rem`;
+    const width = card.current.offsetWidth;
     const fullHeight = card.current.offsetHeight + text.current.scrollHeight - text.current.offsetHeight;
-    const size = { width: card.current.offsetWidth, height: sheet ? Math.min(fullHeight, sheetHeight) : fullHeight };
-    document.body.style.paddingBottom = sheet ? `${size.height + 2 * EDGE}px` : '';
-    const insets = { top: headerBottom + EDGE, bottom: sheet ? size.height + 2 * EDGE : EDGE };
-    const framed = framedElement(target, viewport.height, insets);
+    const insetsFor = (cardHeight: number) => ({ top, bottom: beside ? EDGE : cardHeight + 2 * EDGE });
+    const framed = fitsRoom(targetBox, viewport.height, insetsFor(sheet ? Math.min(fullHeight, sheetHeight) : fullHeight)) ? target : figure;
+    const limit = sheet ? sheetHeight : cardMaxHeight(room, framed.getBoundingClientRect().height);
+    const height = beside ? fullHeight : Math.min(fullHeight, limit);
+    const insets = insetsFor(height);
+    document.body.style.paddingBottom = beside ? '' : `${insets.bottom}px`;
     const rect = framed.getBoundingClientRect();
     const focus = Number(framed.dataset.tourFigure) || 0;
     const moved = spotted.current?.element !== framed || spotted.current.focus !== focus;
@@ -99,17 +110,18 @@ export function TourOverlay({ tour, onClose }: TourOverlayProps) {
       const delta = scrollDelta(rect, viewport.height, insets, focus);
       if (delta !== 0) window.scrollBy({ top: delta, behavior: reducedMotion() ? 'auto' : 'smooth' });
     }
-    const spot = spotlightBox(rect, viewport, headerBottom);
+    const size = { width, height };
+    const spot = spotlightBox(rect, viewport, { top: headerBottom, ...(sheet ? { bottom: height + EDGE } : cardInsets(rect, size, viewport.width, beside)) });
     const placed = sheet ? null : placeTourCard(spot, size, viewport, headerBottom);
+    const maxHeight = placed && beside ? placed.maxHeight : limit;
     setGeometry((current) => {
       const same = current
-        && current.sheetHeight === sheetHeight
+        && current.maxHeight === maxHeight
         && current.spot.left === spot.left && current.spot.top === spot.top
         && current.spot.width === spot.width && current.spot.height === spot.height
         && current.card?.left === placed?.left && current.card?.top === placed?.top
-        && current.card?.side === placed?.side && current.card?.arrow === placed?.arrow
-        && current.card?.maxHeight === placed?.maxHeight;
-      return same ? current : { spot, card: placed, sheetHeight };
+        && current.card?.side === placed?.side && current.card?.arrow === placed?.arrow;
+      return same ? current : { spot, card: placed, maxHeight };
     });
   }, [step]);
 
@@ -250,9 +262,9 @@ export function TourOverlay({ tour, onClose }: TourOverlayProps) {
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-body`}
         tabIndex={-1}
-        style={placed ? { left: placed.left, top: placed.top, maxHeight: placed.maxHeight } : { maxHeight: geometry?.sheetHeight }}
-        className={`fixed flex flex-col rounded-xl border border-line-strong bg-surface p-4 text-left shadow-2xl outline-none ${
-          placed ? 'w-88 max-w-[calc(100vw-1.5rem)]' : 'inset-x-3 bottom-3 max-h-[70dvh] sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-88'
+        style={{ left: placed?.left, top: placed?.top, maxHeight: geometry?.maxHeight }}
+        className={`fixed flex max-w-[calc(100vw-1.5rem)] flex-col rounded-xl border border-line-strong bg-surface p-4 text-left shadow-2xl outline-none ${
+          placed ? '' : 'inset-x-3 bottom-3 max-h-[70dvh] sm:left-auto sm:w-88'
         }`}
       >
         {placed && placed.side !== 'corner' && placed.arrow !== null && (

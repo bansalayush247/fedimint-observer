@@ -6,7 +6,7 @@ import { GATEWAY_HELP, GATEWAY_V2_HELP } from '../src/features/help/lib/gatewayT
 import { GUARDIAN_HELP } from '../src/features/help/lib/guardianTopics.ts';
 import { HOME_HELP } from '../src/features/help/lib/homeTopics.ts';
 import { DOCS, termOf } from '../src/features/help/lib/topic.ts';
-import { fitsRoom, placeTourCard, scrollDelta, sheetMaxHeight, spotlightBox, usesSheet } from '../src/features/help/lib/tourGeometry.ts';
+import { cardInsets, cardMaxHeight, fitsRoom, goesBeside, placeTourCard, scrollDelta, sheetMaxHeight, spotlightBox, usesSheet } from '../src/features/help/lib/tourGeometry.ts';
 import { tourForPath } from '../src/features/help/lib/tourRoutes.ts';
 import { keepStep, stepBeside, TOURS } from '../src/features/help/lib/tours.ts';
 import { linePoints } from '../src/features/reliability/lib/chartTheme.ts';
@@ -104,8 +104,8 @@ test('a tour keeps its step while other steps come and go, and moves on in order
   assert.equal(stepBeside(order, [a, c, d], c, -1), a);
 });
 
-test('phones get a sheet in either orientation, and it leaves a band of the page visible under the header', () => {
-  assert.deepEqual([[375, 667], [667, 375], [740, 360], [1280, 900]].map(([width, height]) => usesSheet({ width, height })), [true, true, true, false]);
+test('narrow screens get a sheet, and it leaves a band of the page visible under the header', () => {
+  assert.deepEqual([[375, 667], [639, 360], [640, 360], [1280, 900]].map(([width, height]) => usesSheet({ width, height })), [true, true, false, false]);
   for (const height of [320, 480, 568, 667, 900]) {
     const sheet = sheetMaxHeight(height, 56);
     assert.ok(sheet >= 176 && height - 12 - sheet - 56 >= 70, `${height}: ${sheet}`);
@@ -198,6 +198,56 @@ test('scrollDelta leaves a visible target alone, centres a hidden one and top-al
   assert.equal(scrollDelta(box(0, 300, 300, 200), 800, { top: 72, bottom: 400 }), 300 - (72 + (328 - 200) / 2));
 });
 
+test('goesBeside puts the card beside a target that leaves room, or that is too tall for a short screen', () => {
+  const beside = (target, smallest, width, height) => goesBeside(target, smallest, 330, { width, height }, height - 106);
+  assert.equal(beside(box(362, 0, 500, 250), box(362, 0, 500, 250), 862, 700), true);
+  assert.equal(beside(box(361, 0, 500, 250), box(361, 0, 500, 250), 861, 700), false);
+  assert.equal(beside(box(20, 0, 500, 250), box(20, 0, 500, 250), 882, 700), true);
+  assert.equal(beside(box(20, 0, 700, 900), box(20, 0, 700, 900), 740, 480), false);
+  assert.equal(beside(box(20, 0, 700, 250), box(20, 100, 700, 78), 740, 360), false);
+  assert.equal(beside(box(20, 0, 700, 250), box(20, 100, 700, 79), 740, 360), true);
+});
+
+test('cardInsets keeps the card off the side of the target that shows more', () => {
+  const card = { width: 330, height: 200 };
+  assert.deepEqual(cardInsets(box(20, 0, 700, 90), card, 740, false), { bottom: 226 });
+  assert.deepEqual(cardInsets(box(20, 0, 300, 90), card, 740, true), {});
+  assert.deepEqual(cardInsets(box(20, 0, 700, 90), card, 740, true), { right: 356 });
+  assert.deepEqual(cardInsets(box(330, 0, 300, 90), card, 660, true), { left: 356 });
+});
+
+test('cardMaxHeight gives the card what the target leaves free, or half of the room', () => {
+  assert.equal(cardMaxHeight(600, 100), 500);
+  assert.equal(cardMaxHeight(600, 450), 300);
+  assert.equal(cardMaxHeight(300, 450), 176);
+});
+
+test('the step card never covers the spotlight, whatever the screen, the target and the scroll position', () => {
+  const headerBottom = 56;
+  for (const viewport of [[640, 360], [740, 360], [844, 390], [640, 480], [768, 600], [1024, 680], [1440, 900]].map(([width, height]) => ({ width, height }))) {
+    const room = viewport.height - headerBottom - 48;
+    for (const [left, width] of [[16, viewport.width - 32], [16, 280], [viewport.width - 296, 280], [250, 290], [-40, viewport.width + 200]]) {
+      for (const height of [30, 110, 240, 480, 2000]) {
+        for (const text of [150, 320, 700]) {
+          for (let top = -height - 50; top <= viewport.height + 50; top += 35) {
+            const target = box(left, top, width, height);
+            const beside = goesBeside(target, target, 330, viewport, room);
+            const card = { width: beside ? 330 : 600, height: beside ? text : Math.min(text, cardMaxHeight(room, height)) };
+            const spot = spotlightBox(target, viewport, { top: headerBottom, ...cardInsets(target, card, viewport.width, beside) });
+            const placed = placeTourCard(spot, card, viewport, headerBottom);
+            const cardHeight = Math.min(card.height, placed.maxHeight);
+            const apart = placed.left >= spot.left + spot.width || placed.left + card.width <= spot.left
+              || placed.top >= spot.top + spot.height || placed.top + cardHeight <= spot.top;
+            const inside = placed.left >= 12 && placed.left + card.width <= viewport.width - 12 && placed.top >= 12 && placed.top + cardHeight <= viewport.height - 12;
+            const shown = spot.width >= Math.min(width, 180);
+            assert.ok(apart && inside && shown && placed.side !== 'corner', JSON.stringify({ viewport, target, card, spot, placed }));
+          }
+        }
+      }
+    }
+  }
+});
+
 test('fitsRoom tells a card that shows whole from one whose figure needs the spotlight', () => {
   const sheet = { top: 72, bottom: 188 };
   assert.equal(fitsRoom(box(0, 900, 300, 60), 320, sheet), true);
@@ -205,11 +255,13 @@ test('fitsRoom tells a card that shows whole from one whose figure needs the spo
   assert.equal(fitsRoom(box(0, 0, 300, 400), 900, { top: 72, bottom: 16 }), true);
 });
 
-test('spotlightBox pads the target and never leaves the viewport', () => {
+test('spotlightBox pads the target and stays between the insets', () => {
   assert.deepEqual(spotlightBox(box(100, 100, 200, 50), VIEWPORT), box(94, 94, 212, 62));
   assert.deepEqual(spotlightBox(box(-20, -10, 2000, 100), VIEWPORT), box(0, 0, 1200, 96));
-  assert.deepEqual(spotlightBox(box(100, 900, 200, 50), VIEWPORT), box(94, 894, 212, 0));
-  assert.deepEqual(spotlightBox(box(100, -200, 200, 400), VIEWPORT, 56), box(94, 56, 212, 150));
+  assert.deepEqual(spotlightBox(box(100, 900, 200, 50), VIEWPORT), box(94, 800, 212, 0));
+  assert.deepEqual(spotlightBox(box(100, -200, 200, 400), VIEWPORT, { top: 56 }), box(94, 56, 212, 150));
+  assert.deepEqual(spotlightBox(box(100, 100, 900, 600), VIEWPORT, { bottom: 300, right: 400 }), box(94, 94, 706, 406));
+  assert.deepEqual(spotlightBox(box(100, 100, 900, 600), VIEWPORT, { left: 400 }), box(400, 94, 606, 612));
 });
 
 test('figureFocus shows the typical measurement, not a lone peak or a gap', () => {

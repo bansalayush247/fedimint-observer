@@ -84,9 +84,13 @@ fedimint.org link) per figure, grouped in `homeTopics.ts`,
   row that has it. `lib/tourRoutes.ts` says which pages have a tour.
 - In a card with a heading above its chart, table or list, put
   `data-tour-figure` on that figure. The tour points at it when the screen is
-  too short for the whole card. When even the figure does not fit, it shows the
-  top, or the part a number from 0 (top) to 1 (bottom) names: give a chart
-  `figureFocus()`, so that part holds measured data and not just gridlines.
+  too short to show the whole card and the step card together. When even the
+  figure does not fit, it shows the top, or the part a number from 0 (top) to 1
+  (bottom) names: give a chart `figureFocus()`, so that part holds measured data
+  and not just gridlines.
+- The step card goes beside an element that leaves it room and below any other,
+  and never covers the spotlight: what does not fit is left out of the spotlight.
+  `lib/tourGeometry.ts` holds these rules, without the DOM.
 - `scripts/test-tour-anchors.mjs` checks the rendered markup, not what a browser
   shows. After changing the tour, a popover or a step's element, walk through
   the tour in a browser too, also on a short phone screen (375×320).
