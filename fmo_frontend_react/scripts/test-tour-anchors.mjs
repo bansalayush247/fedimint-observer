@@ -160,3 +160,10 @@ test('the markup of the home page has help for reading the active and the offlin
   const offline = assertHelpInReach(html, 'Reading the list', html.indexOf('Offline Public Federations'));
   assert.ok(offline < html.indexOf('id="offline-federations"'));
 });
+
+test('the invite step frames the QR code with the invite, and the invite alone on a short screen', async () => {
+  const { InviteCode } = await load('features/federation/components/InviteCode.tsx');
+  const html = render(h(InviteCode, { invite: 'fed11example' }));
+  const [step, code, figure, invite] = ['data-tour="fed-invite"', '<svg', 'data-tour-figure', 'fed11example'].map((part) => html.indexOf(part));
+  assert.ok(step >= 0 && step < code && code < figure && figure < invite, html);
+});
