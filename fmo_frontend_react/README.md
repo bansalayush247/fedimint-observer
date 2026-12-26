@@ -95,10 +95,11 @@ fedimint.org link) per figure, grouped in `homeTopics.ts`,
 - From 640 px wide, the step card goes beside an element that leaves it room and
   below any other. On a screen under 480 px high, a figure too tall to stack with
   the card gets it at one side instead: the side where it hides less, or the other
-  one when only that keeps measured data in view. When neither does, the card goes
-  below after all. Narrower screens get a sheet at the bottom. The card never
-  covers the spotlight: what does not fit is left out of the spotlight.
-  `lib/tourGeometry.ts` holds these rules, without the DOM.
+  one when that keeps more measured data in view. The card is then under half the
+  screen wide, so some of that data shows on one side or the other. Narrower
+  screens get a sheet at the bottom. The card never covers the spotlight: what
+  does not fit is left out of the spotlight. `lib/tourGeometry.ts` holds these
+  rules, without the DOM.
 - `scripts/test-tour-anchors.mjs` checks the rendered markup, not what a browser
   shows. After changing the tour, a popover or a step's element, walk through
   the tour in a browser too, also on a short phone screen (375×320).
