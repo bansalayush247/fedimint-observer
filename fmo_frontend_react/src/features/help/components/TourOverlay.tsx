@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Button } from '../../../components/ui/Button';
 import { Icon } from '../../../components/ui/Icon';
 import type { Box } from '../../../utils/popoverPosition';
-import { besideWidth, bestShown, cardInsets, cardMaxHeight, fitsRoom, goesBeside, measuredPart, partFocus, placeTourCard, scrollDelta, sheetMaxHeight, spotlightBox, usesSheet, type TourCardPlacement } from '../lib/tourGeometry';
+import { besideWidth, bestShown, cardInsets, cardMaxHeight, fitsRoom, goesBeside, placeTourCard, plotFocus, plotPoints, scrollDelta, sheetMaxHeight, spotlightBox, usesSheet, type MeasuredPlot, type TourCardPlacement } from '../lib/tourGeometry';
 import type { TourId } from '../lib/tourRoutes';
 import { keepStep, stepBeside, TOURS, type TourStep } from '../lib/tours';
 import { TopicBody } from './TopicBody';
@@ -41,12 +41,12 @@ function findFigure(target: HTMLElement): HTMLElement {
   return figure && figure.getClientRects().length > 0 ? figure : target;
 }
 
-/** The plots of a figure that hold measurements, each with the part that does */
-function findMeasured(figure: HTMLElement) {
-  return [figure, ...figure.querySelectorAll<HTMLElement>('[data-tour-measured]')].flatMap((plot) => {
-    const part = measuredPart(plot.getBoundingClientRect(), plot.dataset.tourMeasured);
-    return part ? [{ plot, part }] : [];
-  });
+/** The plots of a figure that hold measurements */
+function findPlots(figure: HTMLElement): MeasuredPlot[] {
+  return [figure, ...figure.querySelectorAll<HTMLElement>('[data-tour-measured]')].map((plot) => {
+    const box = plot.getBoundingClientRect();
+    return { box, points: plotPoints(box, plot.dataset.tourMeasured) };
+  }).filter(({ points }) => points.length > 0);
 }
 
 function presentSteps(tour: TourId): TourStep[] {
@@ -76,7 +76,7 @@ export function TourOverlay({ tour, onClose }: TourOverlayProps) {
   const card = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
-  const spotted = useRef<{ element: HTMLElement; plot: HTMLElement | undefined; level: string | undefined; beside: boolean } | null>(null);
+  const spotted = useRef<{ element: HTMLElement; focus: string; beside: boolean } | null>(null);
   const index = step ? steps.indexOf(step) : -1;
   const last = index === steps.length - 1;
 
@@ -101,8 +101,6 @@ export function TourOverlay({ tour, onClose }: TourOverlayProps) {
     const targetBox = target.getBoundingClientRect();
     const figure = findFigure(target);
     const figureBox = figure.getBoundingClientRect();
-    const plots = findMeasured(figure);
-    const measured = plots.map(({ part }) => part);
     const narrow = besideWidth(NARROW_CARD_REM * rem, viewport);
     const beside = !sheet && goesBeside(targetBox, figureBox, narrow, viewport, room);
     card.current.style.width = `${beside ? narrow : WIDE_CARD_REM * rem}px`;
@@ -115,15 +113,13 @@ export function TourOverlay({ tour, onClose }: TourOverlayProps) {
     const insets = insetsFor(height);
     document.body.style.paddingBottom = beside ? '' : `${insets.bottom}px`;
     const rect = framed.getBoundingClientRect();
+    const plots = findPlots(figure);
     const size = { width, height };
-    const cardTakes = sheet ? { bottom: height + EDGE } : cardInsets(rect, size, viewport.width, beside, measured);
-    const best = bestShown(measured, viewport.width, cardTakes);
-    const shown = plots.find(({ part }) => part === best);
-    const level = framed.dataset.tourFigure;
-    const moved = spotted.current?.element !== framed || spotted.current.plot !== shown?.plot || spotted.current.level !== level || spotted.current.beside !== beside;
-    spotted.current = { element: framed, plot: shown?.plot, level, beside };
+    const cardTakes = sheet ? { bottom: height + EDGE } : cardInsets(rect, size, viewport.width, beside, plots);
+    const focus = plotFocus(rect, bestShown(plots, viewport.width, cardTakes), viewport.height - insets.top - insets.bottom);
+    const moved = spotted.current?.element !== framed || spotted.current.focus !== focus.toFixed(3) || spotted.current.beside !== beside;
+    spotted.current = { element: framed, focus: focus.toFixed(3), beside };
     if (scroll || moved) {
-      const focus = Number(level) || (shown ? partFocus(rect, shown.part, viewport.height - insets.top - insets.bottom) : 0);
       const delta = scrollDelta(rect, viewport.height, insets, focus);
       if (delta !== 0) window.scrollBy({ top: delta, behavior: reducedMotion() ? 'auto' : 'smooth' });
     }

@@ -116,7 +116,7 @@ test('the reliability steps need polls, and the latency step a timed answer from
   assert.deepEqual(shown(guardians, [1, 0]), names);
 });
 
-test('the reliability charts say where in the window their polls are', async () => {
+test('the reliability charts say where their polls are drawn', async () => {
   const { ReliabilityPanels } = await load('features/reliability/components/ReliabilityPanels.tsx');
   const start = '2026-12-23T00:00:00Z';
   const last = { start: '2026-12-23T23:00:00Z', samples: 60, online_samples: 60, polled_s: 3600, online_s: 3600, avg_latency_ms: 120 };
@@ -125,7 +125,7 @@ test('the reliability charts say where in the window their polls are', async () 
     history: { data, failed: false, switching: false, reload() {} }, window: '24h',
     rows: [{ id: 0, configName: null }], resilience: { total: 1, threshold: 1 },
   }));
-  assert.deepEqual([...html.matchAll(/data-tour-measured="([^"]*)"/g)].map((match) => match[1]), ['36 64 1 1', '52 16 1 1']);
+  assert.deepEqual([...html.matchAll(/data-tour-measured="([^"]*)"/g)].map((match) => match[1]), ['36 64 1000,73', '52 16 1000,60']);
 });
 
 test('each heatmap row says which of its painted cells were polled', async () => {
@@ -139,7 +139,7 @@ test('each heatmap row says which of its painted cells were polled', async () =>
     guardians: [{ guardian_id: 0, buckets: [] }, { guardian_id: 1, buckets: [polled(75)] }, { guardian_id: 2, buckets: [polled(0), polled(167)] }],
   };
   const html = render(h(HeatmapGrid, { history, rows: [0, 1, 2].map((id) => ({ id, configName: null })) }));
-  assert.deepEqual([...html.matchAll(/data-tour-measured="([^"]*)"/g)].map((match) => match[1]), ['0 0 0.429 0.452', '0 0 0 1']);
+  assert.deepEqual([...html.matchAll(/data-tour-measured="([^"]*)"/g)].map((match) => match[1]), ['0 0 440,500', '0 0 12,500 988,500']);
 });
 
 test('the wallet steps need a shown balance and listed operations', async () => {

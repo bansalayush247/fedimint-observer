@@ -1,7 +1,7 @@
 import { Alert } from '../../../components/ui/Alert';
 import { Button } from '../../../components/ui/Button';
 import { Panel } from '../../../components/ui/Panel';
-import { figureFocus } from '../../../utils/figureFocus';
+import { measuredPoints } from '../../../utils/measuredPoints';
 import type { FederationActivity } from '../hooks/useFederationActivity';
 import { ActivityControls } from './ActivityControls';
 import { TransactionChart } from './TransactionChart';
@@ -39,7 +39,7 @@ function ActivityChart({ activity }: { activity: FederationActivity }) {
         </span>
         <span className="block text-xs text-ink-3">Days in UTC</span>
       </h4>
-      <div data-tour-figure={figureFocus(shown, Math.max(...shown), { top: 40, height: 248, of: 400 })} className="w-full px-4 sm:px-0">
+      <div data-tour-figure data-tour-measured={measuredPoints(shown, Math.max(...shown), { left: 62, right: 22, top: 40, height: 248, of: 400 }, true)} className="w-full px-4 sm:px-0">
           <TransactionChart
             data={histogram}
             chartMetric={chartMetric}

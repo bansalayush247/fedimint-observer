@@ -85,18 +85,17 @@ fedimint.org link) per figure, grouped in `homeTopics.ts`,
 - In a card with a heading above its chart, table or list, put
   `data-tour-figure` on that figure. The tour points at it when the screen is
   too short to show the whole card and the step card together. When even the
-  figure does not fit, it shows the top, or the part a number from 0 (top) to 1
-  (bottom) names: give a chart `figureFocus()`, so that part holds measured data
-  and not just gridlines. A chart over a time window also takes
-  `data-tour-measured={measuredSpan()}`, which says where in the window its first
-  and last measurements are. A figure with a plot per row, like the availability
-  heatmap, puts it on each row's plot instead, and the tour scrolls until a
-  measured row shows.
+  figure does not fit, it shows the top. A chart also takes
+  `data-tour-measured={measuredPoints()}`, which says where each measurement is
+  drawn, so that the tour shows some of them and not just gridlines. A figure with
+  a plot per row, like the availability heatmap, puts `measuredCells()` on each
+  row's plot instead.
 - From 640 px wide, the step card goes beside an element that leaves it room and
   below any other. On a screen under 480 px high, a figure too tall to stack with
   the card gets it at one side instead: the side where it hides less, or the other
-  one when that keeps more measured data in view. The card is then under half the
-  screen wide, so some of that data shows on one side or the other. Narrower
+  one when that shows clearly more measurements. The card is then under half the
+  screen wide, so some of them show on one side or the other. The tour scrolls to
+  the typical height of those that show, or to the first row with one. Narrower
   screens get a sheet at the bottom. The card never covers the spotlight: what
   does not fit is left out of the spotlight. `lib/tourGeometry.ts` holds these
   rules, without the DOM.

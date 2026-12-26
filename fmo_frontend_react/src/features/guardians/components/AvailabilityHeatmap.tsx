@@ -18,7 +18,7 @@ import {
   type HistorySlot,
 } from '../lib/guardianModel';
 import { formatMs, formatPct } from '../lib/format';
-import { measuredSpan } from '../../../utils/figureFocus';
+import { measuredCells } from '../../../utils/measuredPoints';
 import { TopicHelp } from '../../help/components/TopicHelp';
 import { FEDERATION_HELP } from '../../help/lib/federationTopics';
 
@@ -43,7 +43,7 @@ export function HeatmapGrid({ history, rows, compact = false }: HeatmapGridProps
   const grid = useMemo(
     () => rows.map((row) => {
       const slots = guardianSlots(history, row.id, group);
-      return { row, slots, measured: measuredSpan(slots.map(slotUptime), { left: 0, right: 0 }, true) };
+      return { row, slots, measured: measuredCells(slots.map(slotUptime)) };
     }),
     [history, rows, group],
   );
