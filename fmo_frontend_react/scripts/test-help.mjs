@@ -6,7 +6,7 @@ import { GATEWAY_HELP, GATEWAY_V2_HELP } from '../src/features/help/lib/gatewayT
 import { GUARDIAN_HELP } from '../src/features/help/lib/guardianTopics.ts';
 import { HOME_HELP } from '../src/features/help/lib/homeTopics.ts';
 import { DOCS, termOf } from '../src/features/help/lib/topic.ts';
-import { cardInsets, cardMaxHeight, fitsRoom, goesBeside, measuredPart, placeTourCard, scrollDelta, sheetMaxHeight, spotlightBox, usesSheet } from '../src/features/help/lib/tourGeometry.ts';
+import { cardInsets, cardMaxHeight, fitsRoom, goesBeside, measuredPart, partFocus, placeTourCard, scrollDelta, sheetMaxHeight, showsPart, spotlightBox, usesSheet } from '../src/features/help/lib/tourGeometry.ts';
 import { tourForPath } from '../src/features/help/lib/tourRoutes.ts';
 import { keepStep, stepBeside, TOURS } from '../src/features/help/lib/tours.ts';
 import { linePoints } from '../src/features/reliability/lib/chartTheme.ts';
@@ -221,7 +221,7 @@ test('the card leaves measured data in the spotlight at 740x360, wherever in the
   const plot = { left: 36, right: 64 };
   const placed = (values, width = viewport.width) => {
     const chart = box(36, 100, width - 72, 220);
-    const measured = measuredPart(chart, measuredSpan(values, plot));
+    const measured = [measuredPart(chart, measuredSpan(values, plot))];
     const screen = { width, height: viewport.height };
     const beside = goesBeside(chart, chart, 330, screen, 256, measured);
     return { beside, insets: cardInsets(chart, { width: beside ? 330 : 600, height: 176 }, width, beside, measured) };
@@ -245,6 +245,56 @@ test('the card leaves measured data in the spotlight at 740x360, wherever in the
   assert.equal(measuredPart(box(36, 100, 668, 220), undefined), null);
 });
 
+test('the spotlight holds a painted heatmap cell, whichever guardian was polled and when', () => {
+  const HOURS = 168;
+  const COLUMNS = 42;
+  const spotlit = ({ width, height, label, share, polls }) => {
+    const top = 72;
+    const room = height - top - 32;
+    const strips = polls.map((_, row) => box(36 + label, 100 + row * 27, width - 72 - label - share, 24));
+    const figure = box(36, 100, width - 72, polls.length * 27 + 19);
+    const painted = polls.map((hours) => Array.from({ length: COLUMNS }, (_, column) => (hours.some((hour) => Math.floor(hour / (HOURS / COLUMNS)) === column) ? 100 : null)));
+    const parts = strips.flatMap((strip, row) => measuredPart(strip, measuredSpan(painted[row], { left: 0, right: 0 }, true)) ?? []);
+    const beside = goesBeside(figure, figure, 330, { width, height }, room, parts);
+    const card = { width: beside ? 330 : 600, height: beside ? 284 : cardMaxHeight(room, figure.height) };
+    const taken = cardInsets(figure, card, width, beside, parts);
+    const shown = parts.find((part) => showsPart(part, width, taken));
+    const insets = { top, bottom: beside ? 16 : card.height + 32 };
+    const focus = partFocus(figure, shown, height - insets.top - insets.bottom);
+    const scrolled = scrollDelta(figure, height, insets, focus);
+    const spot = spotlightBox({ ...figure, top: figure.top - scrolled }, { width, height }, { top: 56, ...taken });
+    const cells = strips.flatMap((strip, row) => painted[row].flatMap((value, column) => {
+      const cell = (strip.width - 2 * (COLUMNS - 1)) / COLUMNS;
+      return value === null ? [] : [box(strip.left + column * (cell + 2), strip.top - scrolled, cell, strip.height)];
+    }));
+    return cells.filter((cell) => cell.left + cell.width / 2 >= spot.left && cell.left + cell.width / 2 <= spot.left + spot.width
+      && cell.top >= spot.top && cell.top + cell.height <= spot.top + spot.height).length;
+  };
+  const only = (guardians, guardian, hours) => Array.from({ length: guardians }, (_, row) => (row === guardian ? hours : []));
+  assert.ok(spotlit({ width: 690, height: 340, label: 143, share: 60, polls: only(4, 3, [59, 63]) }) > 0);
+  assert.ok(spotlit({ width: 740, height: 360, label: 66, share: 47, polls: only(16, 1, [75]) }) > 0);
+  for (const [width, height] of [[640, 360], [690, 340], [740, 360], [932, 430], [1024, 460], [1024, 600]]) {
+    for (const [label, share] of [[143, 60], [66, 47]]) {
+      for (const guardians of [4, 16]) {
+        for (let guardian = 0; guardian < guardians; guardian += 3) {
+          for (let hour = 0; hour < HOURS; hour += 1) {
+            const polls = only(guardians, guardian, [hour]);
+            assert.ok(spotlit({ width, height, label, share, polls }) > 0, JSON.stringify({ width, height, label, guardians, guardian, hour }));
+          }
+        }
+      }
+    }
+  }
+});
+
+test('partFocus scrolls no further than the measured part needs', () => {
+  const figure = box(0, 100, 600, 400);
+  assert.equal(partFocus(figure, box(0, 100, 600, 24), 200), 0);
+  assert.equal(partFocus(figure, box(0, 370, 600, 24), 200), 0.5);
+  assert.equal(partFocus(figure, box(0, 476, 600, 24), 200), 1);
+  assert.equal(partFocus(figure, box(0, 476, 600, 24), 400), 0);
+});
+
 test('measuredSpan names the first and the last measurement, as points or as cells', () => {
   const plot = { left: 10, right: 20 };
   assert.equal(measuredSpan([null, 5, null, 0, null], plot), '10 20 0.25 0.75');
@@ -252,6 +302,13 @@ test('measuredSpan names the first and the last measurement, as points or as cel
   assert.equal(measuredSpan([3], plot), '10 20 0 0');
   assert.equal(measuredSpan([null, null], plot), undefined);
   assert.deepEqual(measuredPart(box(100, 50, 430, 80), '10 20 0.25 0.75'), box(206, 50, 208, 80));
+  class Rect {
+    get left() { return 100; }
+    get top() { return 50; }
+    get width() { return 430; }
+    get height() { return 80; }
+  }
+  assert.deepEqual(measuredPart(new Rect(), '10 20 0.25 0.75'), box(206, 50, 208, 80));
 });
 
 test('cardMaxHeight gives the card what the target leaves free, or half of the room', () => {

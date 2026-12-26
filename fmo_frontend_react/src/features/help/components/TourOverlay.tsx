@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Button } from '../../../components/ui/Button';
 import { Icon } from '../../../components/ui/Icon';
 import type { Box } from '../../../utils/popoverPosition';
-import { cardInsets, cardMaxHeight, fitsRoom, goesBeside, measuredPart, placeTourCard, scrollDelta, sheetMaxHeight, spotlightBox, usesSheet, type TourCardPlacement } from '../lib/tourGeometry';
+import { cardInsets, cardMaxHeight, fitsRoom, goesBeside, measuredPart, partFocus, placeTourCard, scrollDelta, sheetMaxHeight, showsPart, spotlightBox, usesSheet, type TourCardPlacement } from '../lib/tourGeometry';
 import type { TourId } from '../lib/tourRoutes';
 import { keepStep, stepBeside, TOURS, type TourStep } from '../lib/tours';
 import { TopicBody } from './TopicBody';
@@ -41,6 +41,14 @@ function findFigure(target: HTMLElement): HTMLElement {
   return figure && figure.getClientRects().length > 0 ? figure : target;
 }
 
+/** The plots of a figure that hold measurements, each with the part that does */
+function findMeasured(figure: HTMLElement) {
+  return [figure, ...figure.querySelectorAll<HTMLElement>('[data-tour-measured]')].flatMap((plot) => {
+    const part = measuredPart(plot.getBoundingClientRect(), plot.dataset.tourMeasured);
+    return part ? [{ plot, part }] : [];
+  });
+}
+
 function presentSteps(tour: TourId): TourStep[] {
   return TOURS[tour].filter((step) => findTarget(step.target) !== null);
 }
@@ -68,7 +76,7 @@ export function TourOverlay({ tour, onClose }: TourOverlayProps) {
   const card = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
-  const spotted = useRef<{ element: HTMLElement; focus: number; beside: boolean } | null>(null);
+  const spotted = useRef<{ element: HTMLElement; plot: HTMLElement | undefined; level: string | undefined; beside: boolean } | null>(null);
   const index = step ? steps.indexOf(step) : -1;
   const last = index === steps.length - 1;
 
@@ -93,7 +101,8 @@ export function TourOverlay({ tour, onClose }: TourOverlayProps) {
     const targetBox = target.getBoundingClientRect();
     const figure = findFigure(target);
     const figureBox = figure.getBoundingClientRect();
-    const measured = measuredPart(figureBox, figure.dataset.tourMeasured);
+    const plots = findMeasured(figure);
+    const measured = plots.map(({ part }) => part);
     const beside = !sheet && goesBeside(targetBox, figureBox, NARROW_CARD_REM * rem, viewport, room, measured);
     card.current.style.width = `${beside ? NARROW_CARD_REM : WIDE_CARD_REM}rem`;
     const width = card.current.offsetWidth;
@@ -105,15 +114,18 @@ export function TourOverlay({ tour, onClose }: TourOverlayProps) {
     const insets = insetsFor(height);
     document.body.style.paddingBottom = beside ? '' : `${insets.bottom}px`;
     const rect = framed.getBoundingClientRect();
-    const focus = Number(framed.dataset.tourFigure) || 0;
-    const moved = spotted.current?.element !== framed || spotted.current.focus !== focus || spotted.current.beside !== beside;
-    spotted.current = { element: framed, focus, beside };
+    const size = { width, height };
+    const cardTakes = sheet ? { bottom: height + EDGE } : cardInsets(rect, size, viewport.width, beside, measured);
+    const shown = plots.find(({ part }) => showsPart(part, viewport.width, cardTakes));
+    const level = framed.dataset.tourFigure;
+    const moved = spotted.current?.element !== framed || spotted.current.plot !== shown?.plot || spotted.current.level !== level || spotted.current.beside !== beside;
+    spotted.current = { element: framed, plot: shown?.plot, level, beside };
     if (scroll || moved) {
+      const focus = Number(level) || (shown ? partFocus(rect, shown.part, viewport.height - insets.top - insets.bottom) : 0);
       const delta = scrollDelta(rect, viewport.height, insets, focus);
       if (delta !== 0) window.scrollBy({ top: delta, behavior: reducedMotion() ? 'auto' : 'smooth' });
     }
-    const size = { width, height };
-    const spot = spotlightBox(rect, viewport, { top: headerBottom, ...(sheet ? { bottom: height + EDGE } : cardInsets(rect, size, viewport.width, beside, measured)) });
+    const spot = spotlightBox(rect, viewport, { top: headerBottom, ...cardTakes });
     const placed = sheet ? null : placeTourCard(spot, size, viewport, headerBottom);
     const maxHeight = placed && beside ? placed.maxHeight : limit;
     setGeometry((current) => {

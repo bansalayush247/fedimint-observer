@@ -128,6 +128,20 @@ test('the reliability charts say where in the window their polls are', async () 
   assert.deepEqual([...html.matchAll(/data-tour-measured="([^"]*)"/g)].map((match) => match[1]), ['36 64 1 1', '52 16 1 1']);
 });
 
+test('each heatmap row says which of its painted cells were polled', async () => {
+  const { HeatmapGrid } = await load('features/guardians/components/AvailabilityHeatmap.tsx');
+  const start = '2026-12-16T00:00:00Z';
+  const polled = (hour) => ({
+    start: new Date(Date.parse(start) + hour * 3_600_000).toISOString(), samples: 60, online_samples: 0, polled_s: 3600, online_s: 0, avg_latency_ms: null,
+  });
+  const history = {
+    window: '7d', start, generated_at: start, bucket_seconds: 3600, bucket_count: 168,
+    guardians: [{ guardian_id: 0, buckets: [] }, { guardian_id: 1, buckets: [polled(75)] }, { guardian_id: 2, buckets: [polled(0), polled(167)] }],
+  };
+  const html = render(h(HeatmapGrid, { history, rows: [0, 1, 2].map((id) => ({ id, configName: null })) }));
+  assert.deepEqual([...html.matchAll(/data-tour-measured="([^"]*)"/g)].map((match) => match[1]), ['0 0 0.429 0.452', '0 0 0 1']);
+});
+
 test('the wallet steps need a shown balance and listed operations', async () => {
   const { WalletV2Assets } = await load('features/wallet-v2/components/WalletV2Assets.tsx');
   const names = ['wallet-balance', 'wallet-history', 'wallet-operations'];

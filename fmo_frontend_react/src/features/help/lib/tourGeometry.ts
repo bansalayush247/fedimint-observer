@@ -89,37 +89,53 @@ function fitsBeside(target: Box, cardWidth: number, viewportWidth: number): bool
   return target.left >= room || target.left + target.width + room <= viewportWidth;
 }
 
-/** The part of a figure that holds measurements, from its `data-tour-measured` (see `measuredSpan`); null when it has none */
-export function measuredPart(figure: Box, span: string | undefined): Box | null {
+/** The part of a plot that holds measurements, from its `data-tour-measured` (see `measuredSpan`); null when it has none */
+export function measuredPart(plot: Box, span: string | undefined): Box | null {
   const [before, after, from, to] = (span ?? '').split(' ').map(Number);
   if (![before, after, from, to].every(Number.isFinite)) return null;
-  const plot = Math.max(0, figure.width - before - after);
-  return { ...figure, left: figure.left + before + plot * from - POINT_RADIUS, width: plot * (to - from) + 2 * POINT_RADIUS };
+  const width = Math.max(0, plot.width - before - after);
+  return {
+    left: plot.left + before + width * from - POINT_RADIUS,
+    top: plot.top,
+    width: width * (to - from) + 2 * POINT_RADIUS,
+    height: plot.height,
+  };
 }
 
-/** What a card left or right of the target takes from the spotlight: nothing when it has room there, else the side where it hides less, or the other one when only that shows enough of the `measured` part; null when neither does */
-export function besideInsets(target: Box, cardWidth: number, viewportWidth: number, measured: Box | null = null): Partial<SpotInsets> | null {
+function shownWidth(part: Box, from: number, to: number): number {
+  return Math.round(Math.min(part.left + part.width, to) - Math.max(part.left, from));
+}
+
+/** Whether enough of a measured part shows between the card's left and right insets */
+export function showsPart(part: Box, viewportWidth: number, insets: Partial<SpotInsets>): boolean {
+  return shownWidth(part, insets.left ?? 0, viewportWidth - (insets.right ?? 0)) >= Math.floor(Math.min(MEASURED_BAND, part.width));
+}
+
+/** The `focus` (see `scrollDelta`) that scrolls a target taller than the room no further than it takes to show `part` */
+export function partFocus(target: Box, part: Box, room: number): number {
+  const hidden = target.height - room;
+  return hidden > 0 ? clamp((part.top + part.height + SPOT_PAD - target.top - room) / hidden, 0, 1) : 0;
+}
+
+/** What a card left or right of the target takes from the spotlight: nothing when it has room there, else the side where it hides less, or the other one when only that shows enough of a `measured` part; null when neither does */
+export function besideInsets(target: Box, cardWidth: number, viewportWidth: number, measured: readonly Box[] = []): Partial<SpotInsets> | null {
   if (fitsBeside(target, cardWidth, viewportWidth)) return {};
   const room = CARD_GAP + cardWidth + CARD_MARGIN;
-  const shown = (part: Box, from: number, to: number) => Math.round(Math.min(part.left + part.width, to) - Math.max(part.left, from));
-  const sides = [
-    { inset: { right: room }, from: 0, to: viewportWidth - room },
-    { inset: { left: room }, from: room, to: viewportWidth },
-  ].sort((a, b) => shown(target, b.from, b.to) - shown(target, a.from, a.to));
-  if (!measured) return sides[0].inset;
-  const enough = Math.floor(Math.min(MEASURED_BAND, measured.width));
-  return sides.find((side) => shown(measured, side.from, side.to) >= enough)?.inset ?? null;
+  const onRight = shownWidth(target, 0, viewportWidth - room) >= shownWidth(target, room, viewportWidth);
+  const sides = onRight ? [{ right: room }, { left: room }] : [{ left: room }, { right: room }];
+  if (measured.length === 0) return sides[0];
+  return sides.find((side) => measured.some((part) => showsPart(part, viewportWidth, side))) ?? null;
 }
 
 /** Whether the step card goes left or right of the target instead of below: it has room there, or the screen is too short to stack the card and even the figure (`smallest`), and a side shows its measurements */
-export function goesBeside(target: Box, smallest: Box, cardWidth: number, viewport: Size, room: number, measured: Box | null = null): boolean {
+export function goesBeside(target: Box, smallest: Box, cardWidth: number, viewport: Size, room: number, measured: readonly Box[] = []): boolean {
   return fitsBeside(target, cardWidth, viewport.width)
     || (viewport.height < BESIDE_BELOW_HEIGHT && smallest.height > room - MIN_SHEET_HEIGHT
       && besideInsets(smallest, cardWidth, viewport.width, measured) !== null);
 }
 
 /** What the step card takes from the spotlight: the bottom of the viewport when it goes below, or a side when it goes beside a target that leaves it no room */
-export function cardInsets(target: Box, card: Size, viewportWidth: number, beside: boolean, measured: Box | null = null): Partial<SpotInsets> {
+export function cardInsets(target: Box, card: Size, viewportWidth: number, beside: boolean, measured: readonly Box[] = []): Partial<SpotInsets> {
   const below = { bottom: CARD_GAP + card.height + CARD_MARGIN };
   return beside ? besideInsets(target, card.width, viewportWidth, measured) ?? below : below;
 }

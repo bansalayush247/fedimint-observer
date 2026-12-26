@@ -10,8 +10,8 @@ import { prefetchGuardianHistory, useGuardianHistory } from '../hooks/useGuardia
 import {
   availabilityLevel,
   guardianSlots,
+  hasPolls,
   heatmapGrouping,
-  reachabilitySeries,
   slotUptime,
   type AvailabilityLevel,
   type GuardianRow,
@@ -41,7 +41,10 @@ interface HeatmapGridProps {
 export function HeatmapGrid({ history, rows, compact = false }: HeatmapGridProps) {
   const group = heatmapGrouping(history);
   const grid = useMemo(
-    () => rows.map((row) => ({ row, slots: guardianSlots(history, row.id, group) })),
+    () => rows.map((row) => {
+      const slots = guardianSlots(history, row.id, group);
+      return { row, slots, measured: measuredSpan(slots.map(slotUptime), { left: 0, right: 0 }, true) };
+    }),
     [history, rows, group],
   );
   const columns = grid[0]?.slots.length ?? 0;
@@ -103,7 +106,7 @@ export function HeatmapGrid({ history, rows, compact = false }: HeatmapGridProps
         className="rounded-lg outline-offset-4"
       >
         <div className="space-y-[3px]">
-          {grid.map(({ row, slots }, r) => {
+          {grid.map(({ row, slots, measured }, r) => {
             const summary = rowSummary(slots);
             return (
               <div key={row.id} className="flex items-center gap-1.5 sm:gap-2">
@@ -113,7 +116,7 @@ export function HeatmapGrid({ history, rows, compact = false }: HeatmapGridProps
                     <span className="truncate text-xs text-ink-2">{row.configName ?? `Guardian ${row.id}`}</span>
                   </div>
                 )}
-                <div className="relative flex min-w-0 flex-1 gap-px sm:gap-[2px]" aria-hidden="true">
+                <div data-tour-measured={measured} className="relative flex min-w-0 flex-1 gap-px sm:gap-[2px]" aria-hidden="true">
                   {slots.map((slot, c) => {
                     const level = availabilityLevel(slotUptime(slot));
                     const isActive = active?.r === r && active.c === c;
@@ -197,10 +200,7 @@ interface AvailabilityHeatmapProps {
 export function AvailabilityHeatmap({ federationId, rows, initialWindow = '7d', className }: AvailabilityHeatmapProps) {
   const [window, setWindow] = useState<GuardianHealthWindow>(initialWindow);
   const history = useGuardianHistory(federationId, window);
-  const polled = useMemo(() => {
-    const answering = history.data ? reachabilitySeries(history.data, rows.map((row) => row.id)).map((point) => point.answering) : [];
-    return measuredSpan(answering, { left: 143, right: 60 }, true);
-  }, [history.data, rows]);
+  const polled = useMemo(() => Boolean(history.data && hasPolls(history.data, rows.map((row) => row.id))), [history.data, rows]);
 
   return (
     <Card aria-labelledby="availability-title" className={className} tour={polled ? 'fed-availability' : undefined}>
@@ -226,7 +226,7 @@ export function AvailabilityHeatmap({ federationId, rows, initialWindow = '7d', 
         </EmptyState>
       ) : (
         <>
-          <div data-tour-figure data-tour-measured={polled} aria-busy={history.switching} className={`transition-opacity duration-200 ${history.switching ? 'opacity-55' : ''}`}>
+          <div data-tour-figure aria-busy={history.switching} className={`transition-opacity duration-200 ${history.switching ? 'opacity-55' : ''}`}>
             <HeatmapGrid history={history.data} rows={rows} />
           </div>
           <div className="mt-3 flex flex-col gap-2 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-between">

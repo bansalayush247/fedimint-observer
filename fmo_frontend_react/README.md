@@ -89,7 +89,9 @@ fedimint.org link) per figure, grouped in `homeTopics.ts`,
   (bottom) names: give a chart `figureFocus()`, so that part holds measured data
   and not just gridlines. A chart over a time window also takes
   `data-tour-measured={measuredSpan()}`, which says where in the window its first
-  and last measurements are.
+  and last measurements are. A figure with a plot per row, like the availability
+  heatmap, puts it on each row's plot instead, and the tour scrolls until a
+  measured row shows.
 - From 640 px wide, the step card goes beside an element that leaves it room and
   below any other. On a screen under 480 px high, a figure too tall to stack with
   the card gets it at one side instead: the side where it hides less, or the other
