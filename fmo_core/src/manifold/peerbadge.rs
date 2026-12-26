@@ -25,6 +25,7 @@ const AUTHORITY_DOCUMENTS: &[&str] = &[
     include_str!("fixtures/issuer-authority-ef245cb4.json"),
     include_str!("fixtures/issuer-authority-c3cfb837.json"),
     include_str!("fixtures/issuer-authority-5546e9ca.json"),
+    include_str!("fixtures/issuer-authority-4a7c5dd0.json"),
 ];
 
 /// Parses and verifies authority documents, keyed by issuer (lowercase hex)
@@ -83,7 +84,7 @@ pub fn check_pinned_authorities() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// "Manifold production issuer 3 of 8" for a roster issuer
+/// "Manifold production issuer 3 of 9" for a roster issuer
 pub fn issuer_label(issuer: &str) -> Option<String> {
     let issuer = issuer.to_lowercase();
     MANIFOLD_PRODUCTION_ISSUERS

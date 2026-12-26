@@ -26,7 +26,7 @@ fn advertisement(
 #[test]
 fn trusted_issuers_default_to_manifolds_production_roster() {
     let defaults = parse_trusted_issuers(None).unwrap();
-    assert_eq!(defaults.len(), 8);
+    assert_eq!(defaults.len(), 9);
     assert!(defaults
         .iter()
         .all(|key| key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())));
